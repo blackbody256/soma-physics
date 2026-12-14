@@ -111,6 +111,32 @@ def test_private_text_never_leaves(client, model, outbox, crash):
     assert socket.gethostname() not in "".join(json.dumps(s["attributes"]) for s in outbox.spans())
 
 
+def test_syllabus_quoted_by_the_model_is_removed(model, outbox):
+    from tutor import tutor_answer
+
+    quoting = {**ANSWER, "answer": f'The syllabus says:\n"{PASSAGES[0].upper()}" So 2000 Pa.', "worked_steps": [PASSAGES[1].replace(" ", "\n")]}
+    model.replies = [*CALCULATION[:2], reply(quoting), reply(CHECK_OK)]
+    data = tutor_answer(QUESTION)
+    run = named(outbox.spans(), "invoke_agent")[0]["attributes"]
+    sent = " ".join(tracing._words(outbox.raw()))
+
+    assert PASSAGES[0].upper() in data["answer"]  # the learner still sees the whole answer
+    for passage in PASSAGES:
+        assert " ".join(tracing._words(passage)[:8]) not in sent
+    shown = json.loads(run["gen_ai.output.messages"])[0]["parts"][0]["content"]
+    assert shown == 'The syllabus says:\n"[syllabus quote removed]." So 2000 Pa.\n[syllabus quote removed].'
+
+
+def test_a_broken_trace_file_does_not_undo_the_clean_up(client, model, outbox, monkeypatch, tmp_path):
+    monkeypatch.setenv("SOMA_TRACE_FILE", str(tmp_path / "missing" / "run.jsonl"))
+    model.replies = [*CALCULATION[:2], reply({**ANSWER, "answer": PASSAGES[0]}), reply(CHECK_OK)]
+    client.post("/api/ask", json={"question": QUESTION})
+    sent = outbox.raw()
+
+    assert "[syllabus quote removed]" in sent
+    assert PASSAGES[0] not in sent and "testclient" not in sent
+
+
 def test_photos_are_not_recorded(model, outbox):
     from media import question_from_image
 

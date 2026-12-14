@@ -95,7 +95,7 @@ cp .env.example .env      # then paste your DSN after SENTRY_DSN=
 uvicorn app:app --host 0.0.0.0 --port 8000
 ```
 
-With tracing on, **questions and answers leave the laptop**, so leave it off in a classroom. Syllabus passages are replaced with a note of their length (topic headings, pages and match scores are kept). Photos, recordings, HTTP bodies, and learners' IP addresses and browser details are never sent. Set `SOMA_TRACE_FILE=traces/run.jsonl` to keep a local copy of every span, with or without Sentry.
+With tracing on, **questions and answers leave the laptop**, so leave it off in a classroom. Syllabus passages are replaced with a note of their length, and any run of 8 or more syllabus words the model repeats is removed (topic headings, pages and match scores are kept). Photos, recordings, HTTP bodies, and learners' IP addresses and browser details are never sent. Set `SOMA_TRACE_FILE=traces/run.jsonl` to keep a local copy of every span, with or without Sentry.
 
 Run the tests with `python -m pytest`. They need no model, database or internet.
 

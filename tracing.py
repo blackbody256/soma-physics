@@ -39,6 +39,11 @@ _CONTEXT = re.compile(r"(SYLLABUS CONTEXT:\n)(.*)(\n\n(?:QUESTION|TOPIC): )", re
 _CONVERSATION_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
 _file_lock = threading.Lock()
 
+# Words in text that may be JSON, where a line break is written as \n.
+_WORD = re.compile(r"\\(?:u[0-9a-fA-F]{4}|.)|([^\W_]+)")
+_QUOTE_WORDS = 8
+_quotes = set()
+
 
 # Setup
 
@@ -85,12 +90,21 @@ def start() -> bool:
 def _last_step(span, hint):
     """Drop the learner's browser details and this laptop's folder names, then
     keep a local copy of the span exactly as Sentry receives it."""
+    attributes = span["attributes"]
     for private in ("user_agent.original", "process.command_args"):
-        span["attributes"].pop(private, None)
+        attributes.pop(private, None)
+    for key, value in attributes.items():
+        if isinstance(value, str):
+            attributes[key] = without_quotes(value)
     path = os.environ.get("SOMA_TRACE_FILE")
     if path:
-        with _file_lock, open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(span, ensure_ascii=False, default=str) + "\n")
+        # An error here must not escape: the SDK would then send the span as it
+        # was before the clean-up above.
+        try:
+            with _file_lock, open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(span, ensure_ascii=False, default=str) + "\n")
+        except OSError as err:
+            print("Could not save the trace locally:", err)
     return span
 
 
@@ -273,6 +287,38 @@ def without_syllabus(text) -> str:
         return f"{match[1]}[{len(passages)} characters of syllabus text not recorded]{match[3]}"
 
     return _CONTEXT.sub(note, text)
+
+
+def protect(chunks) -> None:
+    """Remember the syllabus wording, so quotes of it can be removed even when
+    the model repeats them in its own reply. Topic headings are not protected."""
+    for chunk in chunks:
+        heading = " ".join(_words(chunk["topic"]))
+        words = _words(chunk["text"])
+        for i in range(len(words) - _QUOTE_WORDS + 1):
+            run = " ".join(words[i : i + _QUOTE_WORDS])
+            if run not in heading:
+                _quotes.add(run)
+
+
+def _words(text) -> list:
+    return [m[1].lower() for m in _WORD.finditer(text) if m[1]]
+
+
+def without_quotes(text) -> str:
+    """Remove any run of 8 or more words copied from the syllabus."""
+    words = [m for m in _WORD.finditer(text) if m[1]]
+    quoted = [False] * len(words)
+    for i in range(len(words) - _QUOTE_WORDS + 1):
+        if " ".join(m[1].lower() for m in words[i : i + _QUOTE_WORDS]) in _quotes:
+            quoted[i : i + _QUOTE_WORDS] = [True] * _QUOTE_WORDS
+    out, end = [], 0
+    for i, m in enumerate(words):
+        if quoted[i] and not (i and quoted[i - 1]):
+            out += [text[end : m.start()], "[syllabus quote removed]"]
+        if quoted[i]:
+            end = m.end()
+    return "".join(out) + text[end:]
 
 
 def _tool_call_parts(calls, start) -> list:

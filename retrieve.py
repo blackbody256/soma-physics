@@ -35,6 +35,7 @@ class Index:
             }
             for r in rows
         }
+        tracing.protect(self.meta.values())
         self.matrix = np.vstack([np.frombuffer(r[6], dtype=np.float32) for r in rows])
 
     def embed_query(self, query: str):
