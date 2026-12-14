@@ -4,6 +4,7 @@ import sqlite3
 import numpy as np
 import ollama
 
+import tracing
 from config import DB_PATH, EMBED_MODEL, MIN_SCORE, OLLAMA_URL, TOP_K, USE_KEYWORD
 
 client = ollama.Client(host=OLLAMA_URL)
@@ -37,7 +38,8 @@ class Index:
         self.matrix = np.vstack([np.frombuffer(r[6], dtype=np.float32) for r in rows])
 
     def embed_query(self, query: str):
-        vec = client.embed(
+        vec = tracing.traced_embed(
+            client.embed,
             model=EMBED_MODEL,
             input=f"task: search result | query: {query}",
         ).embeddings[0]
@@ -66,6 +68,12 @@ class Index:
         return [r[0] for r in rows]
 
     def search(self, query: str, k: int = TOP_K):
+        with tracing.syllabus_search(query, MIN_SCORE) as span:
+            found = self._search(query, k)
+            tracing.record_search(span, *found)
+            return found
+
+    def _search(self, query: str, k: int):
         vec = self.vector_search(query)
         kw = self.keyword_search(query)
         fused = {}

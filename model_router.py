@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import ollama
 
+import tracing
 from config import CHAT_MODEL, OLLAMA_URL
 
 LOCAL = "local"
@@ -136,15 +137,22 @@ def _gemma_api_chat(**kwargs):
         )
         for call in (response.function_calls or [])
     ]
+    # Same field names as Ollama. Gemini reports thinking apart from the reply.
+    usage = response.usage_metadata
+    thoughts = getattr(usage, "thoughts_token_count", None) or 0
     return SimpleNamespace(
-        message=SimpleNamespace(content=response.text or "", tool_calls=tool_calls)
+        message=SimpleNamespace(content=response.text or "", tool_calls=tool_calls),
+        prompt_eval_count=getattr(usage, "prompt_token_count", None),
+        eval_count=(getattr(usage, "candidates_token_count", None) or 0) + thoughts if usage else None,
+        reasoning_count=thoughts if usage else None,
     )
 
 
-def chat(provider=LOCAL, **kwargs):
+def chat(provider=LOCAL, step=None, **kwargs):
     if provider == LOCAL:
         kwargs.setdefault("model", CHAT_MODEL)
-        return _ollama.chat(**kwargs)
+        return tracing.traced_chat(_ollama.chat, provider=provider, step=step, **kwargs)
     if provider == GEMMA_API:
-        return _gemma_api_chat(**kwargs)
+        kwargs["model"] = GEMMA_API_MODEL
+        return tracing.traced_chat(_gemma_api_chat, provider=provider, step=step, **kwargs)
     raise ValueError("Unknown model provider.")

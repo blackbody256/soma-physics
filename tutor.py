@@ -3,6 +3,7 @@ import re
 
 import ollama
 
+import tracing
 from config import (
     CALC_OPTIONS,
     CHAT_MODEL,
@@ -45,10 +46,11 @@ def chat(provider=LOCAL, **kwargs):
         raise
 
 
-def parse_json(text, fallback):
+def parse_json(text, fallback, step):
     try:
         return json.loads(text)
     except (json.JSONDecodeError, TypeError):
+        tracing.unreadable(step)
         return {**fallback, "answer": text or ""}
 
 
@@ -71,14 +73,18 @@ def solve_with_tools(question, context, provider=LOCAL):
     ]
     results = []
     for _ in range(5):
-        msg = chat(provider=provider, messages=messages, tools=[calculate], think=USE_THINKING, options=CALC_OPTIONS).message
+        msg = chat(provider=provider, step="solve", messages=messages, tools=[calculate], think=USE_THINKING, options=CALC_OPTIONS).message
         if not msg.tool_calls:
             return msg.content or "", results
         messages.append({"role": "assistant", "content": msg.content or "", "tool_calls": msg.tool_calls})
         for call in msg.tool_calls:
             args = call.function.arguments or {}
             expr = str(args.get("expression", ""))
-            out = calculate(expr) if call.function.name == "calculate" else "error: unknown tool"
+            out = tracing.traced_tool(
+                call.function.name,
+                args,
+                lambda: calculate(expr) if call.function.name == "calculate" else "error: unknown tool",
+            )
             results.append(f"{expr} = {out}")
             messages.append({"role": "tool", "content": out, "tool_name": call.function.name})
     return "", results
@@ -89,6 +95,7 @@ def self_check(question, data, provider=LOCAL):
     calc = "\n".join(data.get("calculated", [])) or "none"
     resp = chat(
         provider=provider,
+        step="self-check",
         messages=[
             {"role": "system", "content": CHECK_PROMPT},
             {"role": "user", "content": f"QUESTION: {question}\n\nWORKED STEPS:\n{steps}\n\nCALCULATOR RESULTS:\n{calc}"},
@@ -96,10 +103,17 @@ def self_check(question, data, provider=LOCAL):
         format=CHECK_SCHEMA,
         options=STRICT_OPTIONS,
     )
-    return parse_json(resp.message.content, {"ok": True, "problem": "", "corrected_answer": ""})
+    return parse_json(resp.message.content, {"ok": True, "problem": "", "corrected_answer": ""}, "self-check")
 
 
 def tutor_answer(question: str, history=None, provider=LOCAL) -> dict:
+    with tracing.agent_run(question, provider, history=history) as span:
+        data = _tutor_answer(question, history, provider)
+        tracing.record_answer(span, data)
+        return data
+
+
+def _tutor_answer(question, history, provider) -> dict:
     chunks, best, in_syllabus = index.search(question)
     context = format_context(chunks) if in_syllabus else NO_CONTEXT
 
@@ -119,8 +133,8 @@ def tutor_answer(question: str, history=None, provider=LOCAL) -> dict:
         if m.get("role") in ("user", "assistant")
     ][-8:]
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, *FEW_SHOT, *past, {"role": "user", "content": user}]
-    resp = chat(provider=provider, messages=messages, format=ANSWER_SCHEMA, options=OPTIONS)
-    data = parse_json(resp.message.content, {"in_syllabus": in_syllabus, "hint": "", "worked_steps": [], "citation": "", "check_question": ""})
+    resp = chat(provider=provider, step="answer", messages=messages, format=ANSWER_SCHEMA, options=OPTIONS)
+    data = parse_json(resp.message.content, {"in_syllabus": in_syllabus, "hint": "", "worked_steps": [], "citation": "", "check_question": ""}, "answer")
     data["calculated"] = calc
     data["retrieval_score"] = round(best, 3)
     data["sources"] = ([{ "topic": c["topic"], "subtopic": c["subtopic"], "page": c["page"] } for c in chunks] if in_syllabus else [])
@@ -130,10 +144,16 @@ def tutor_answer(question: str, history=None, provider=LOCAL) -> dict:
 
 
 def make_activity(topic: str, provider=LOCAL) -> dict:
+    with tracing.agent_run(topic, provider, mode="activity"):
+        return _make_activity(topic, provider)
+
+
+def _make_activity(topic, provider) -> dict:
     chunks, _, in_syllabus = index.search(topic, k=3)
     context = format_context(chunks) if in_syllabus else NO_CONTEXT
     resp = chat(
         provider=provider,
+        step="activity",
         messages=[
             {"role": "system", "content": ACTIVITY_PROMPT},
             {"role": "user", "content": f"SYLLABUS CONTEXT:\n{context}\n\nTOPIC: {topic}"},
@@ -144,8 +164,9 @@ def make_activity(topic: str, provider=LOCAL) -> dict:
     return parse_json(
         resp.message.content,
         {"title": "Activity of integration", "scenario": "", "task": "", "materials": [], "guiding_steps": [], "success_criteria": [], "citation": ""},
+        "activity",
     )
 
 
 def warm_up():
-    chat(provider=LOCAL, messages=[{"role": "user", "content": "Reply with the word ready."}], options={"num_predict": 5})
+    chat(provider=LOCAL, step="warm-up", messages=[{"role": "user", "content": "Reply with the word ready."}], options={"num_predict": 5})

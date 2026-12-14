@@ -86,6 +86,19 @@ uvicorn app:app --host 0.0.0.0 --port 8000
 
 Audio input needs `ffmpeg`. For the offline Whisper fallback, install `faster-whisper` and download its model before going offline.
 
+## Tracing (development only)
+
+Soma Physics can send agent traces to [Sentry](https://docs.sentry.io/platforms/python/agent-tracing/): each question, syllabus search, model call, calculator call and self-check, with time and tokens. It is off by default.
+
+```bash
+cp .env.example .env      # then paste your DSN after SENTRY_DSN=
+uvicorn app:app --host 0.0.0.0 --port 8000
+```
+
+With tracing on, **questions and answers leave the laptop**, so leave it off in a classroom. Syllabus passages are replaced with a note of their length (topic headings, pages and match scores are kept). Photos, recordings, HTTP bodies, and learners' IP addresses and browser details are never sent. Set `SOMA_TRACE_FILE=traces/run.jsonl` to keep a local copy of every span, with or without Sentry.
+
+Run the tests with `python -m pytest`. They need no model, database or internet.
+
 ## Status
 
 Soma Physics is a work in progress. I want to shape it with Ugandan learners and teachers so it fits their classrooms. If you teach Physics or work with schools, feedback is welcome. Open an issue.

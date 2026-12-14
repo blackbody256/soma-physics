@@ -6,5 +6,7 @@ python-multipart
 pymupdf
 numpy
 qrcode[pil]
+python-dotenv
+sentry-sdk>=3.1,<4
 # Optional offline audio transcription fallback:
 # faster-whisper

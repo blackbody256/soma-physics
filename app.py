@@ -4,12 +4,15 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+import tracing
 from config import BASE_DIR
 from media import question_from_audio, question_from_image
 from model_router import GEMMA_API, GEMMA_API_MODEL, LOCAL, gemma_api_available
 from tutor import make_activity, tutor_answer, warm_up
 
 MAX_UPLOAD = 10_000_000
+
+tracing.start()
 
 
 @asynccontextmanager
@@ -25,11 +28,13 @@ class AskRequest(BaseModel):
     question: str
     history: list[dict] = Field(default_factory=list)
     provider: str = LOCAL
+    conversation_id: str | None = None
 
 
 class ActivityRequest(BaseModel):
     topic: str
     provider: str = LOCAL
+    conversation_id: str | None = None
 
 
 def validate_provider(provider: str) -> str:
@@ -81,19 +86,30 @@ def ask(req: AskRequest):
     question = req.question.strip()[:1000]
     if not question:
         raise HTTPException(400, "Please type a question.")
+    tracing.conversation(req.conversation_id)
     return tutor_answer(question, req.history, provider)
 
 
 @app.post("/api/ask-image")
-def ask_image(file: UploadFile = File(...), provider: str = Form(LOCAL)):
+def ask_image(
+    file: UploadFile = File(...),
+    provider: str = Form(LOCAL),
+    conversation_id: str | None = Form(None),
+):
     provider = validate_provider(provider)
+    tracing.conversation(conversation_id)
     question = question_from_image(read_upload(file), provider)
     return {"question": question, **tutor_answer(question, provider=provider)}
 
 
 @app.post("/api/ask-audio")
-def ask_audio(file: UploadFile = File(...), provider: str = Form(LOCAL)):
+def ask_audio(
+    file: UploadFile = File(...),
+    provider: str = Form(LOCAL),
+    conversation_id: str | None = Form(None),
+):
     provider = validate_provider(provider)
+    tracing.conversation(conversation_id)
     question = question_from_audio(read_upload(file))
     if not question:
         raise HTTPException(422, "I could not hear a question. Please try again.")
@@ -106,4 +122,5 @@ def activity(req: ActivityRequest):
     topic = req.topic.strip()[:200]
     if not topic:
         raise HTTPException(400, "Please name a topic.")
+    tracing.conversation(req.conversation_id)
     return make_activity(topic, provider)
