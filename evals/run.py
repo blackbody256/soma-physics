@@ -2,6 +2,7 @@
 
     python evals/run.py before            every question and chat, three times
     python evals/run.py before --rounds 1
+    python evals/run.py before-edge --file evals/edge_cases.json
 
 Answers go to traces/<name>-answers.jsonl and traces to Sentry, where <name> is
 the environment. Stop with Ctrl+C at any time: the same command carries on.
@@ -36,6 +37,8 @@ def has_number(text, number, unit) -> bool:
 
 def outcome(question, data) -> str:
     """correct, refused, not refused, or check (a person decides)."""
+    if question.get("judge"):
+        return "check"
     refused = data.get("in_syllabus") is False  # the page then warns "outside the syllabus"
     if not question["answer"]:
         return "correct" if refused else "not refused"
@@ -56,9 +59,9 @@ def remembered(data) -> str:
     return "\n".join(filter(None, [data.get("hint"), data.get("answer"), *data.get("worked_steps", []), data.get("check_question")]))
 
 
-def plan(rounds):
+def plan(rounds, file):
     """Every chat to hold, as (round, name, turns). A single question is a chat of one."""
-    test = json.loads((ROOT / "evals" / "questions.json").read_text(encoding="utf-8"))
+    test = json.loads((ROOT / file).read_text(encoding="utf-8"))
     for n in range(1, rounds + 1):
         for q in test["questions"]:
             yield n, str(q["id"]), [q]
@@ -71,6 +74,7 @@ def main():
     args.add_argument("name")
     args.add_argument("--rounds", type=int, default=3)
     args.add_argument("--only", help="for example 9,17,A")
+    args.add_argument("--file", default="evals/questions.json")
     args = args.parse_args()
 
     (ROOT / "traces").mkdir(exist_ok=True)
@@ -91,7 +95,7 @@ def main():
     if saved.exists():
         done = {(r["round"], r["id"]) for r in map(json.loads, saved.open(encoding="utf-8")) if r["last"]}
     wanted = args.only.split(",") if args.only else None
-    chats = [c for c in plan(args.rounds) if not wanted or c[1] in wanted]
+    chats = [c for c in plan(args.rounds, args.file) if not wanted or c[1] in wanted]
     todo = [c for c in chats if c[:2] not in done]
     total, count = sum(len(c[2]) for c in chats), sum(len(c[2]) for c in chats if c[:2] in done)
     if count:

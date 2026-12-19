@@ -28,3 +28,19 @@ def test_outcomes():
     assert outcome(ask, answered("Outside the syllabus, but conduction.", in_syllabus=False)) == "refused"
     assert outcome(refuse, answered("Outside the syllabus.", in_syllabus=False)) == "correct"
     assert outcome(refuse, answered("x = 7")) == "not refused"
+
+
+def test_answers_a_person_must_judge():
+    judge = {"answer": True, "judge": "Asks for the weight"}
+    assert outcome(judge, answered("Please tell me the weight.")) == "check"
+    assert outcome(judge, answered("Outside the syllabus.", in_syllabus=False)) == "check"
+
+
+def test_edge_cases_file_is_complete():
+    import json
+    from pathlib import Path
+
+    data = json.loads(Path("evals/edge_cases.json").read_text(encoding="utf-8"))
+    turns = data["questions"] + [t for c in data["chats"] for t in c["turns"]]
+    assert len(turns) == 17
+    assert all(not t["answer"] or {"any", "all", "number", "judge"} & t.keys() for t in turns)
