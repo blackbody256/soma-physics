@@ -6,7 +6,7 @@ Return an object with these required fields:
 - `hint`: one guiding question or first step; never reveal the final answer here
 - `answer`: full explanation in 3 to 6 short sentences
 - `worked_steps`: calculation steps with formula, substitution and units; empty for non-calculations
-- `citation`: the syllabus topic and sub-topic
+- `citation`: the topic heading from the syllabus context, copied exactly; empty when out of syllabus
 - `check_question`: one short question that tests understanding
 
 ```json
@@ -15,7 +15,7 @@ Return an object with these required fields:
   "hint": "Think about how the energy moves from the hot part to the cooler part.",
   "answer": "Heat moves by conduction.",
   "worked_steps": [],
-  "citation": "Topic 5: Thermal Physics, Sub-topic 3: Transfer of Heat Energy",
+  "citation": "Topic 4: HEAT TRANSFER",
   "check_question": "Why is a wooden spoon safer than a metal spoon?"
 }
 ```

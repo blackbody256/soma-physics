@@ -176,6 +176,13 @@ def record_answer(span, data) -> None:
     })
 
 
+def note(key, value) -> None:
+    """Add a detail to the current agent run."""
+    span = sentry_sdk.get_current_span()
+    if span is not None:
+        span.set_attribute(key, value)
+
+
 def unreadable(step) -> None:
     """Note that the model's reply to this step was not valid JSON."""
     span = sentry_sdk.get_current_span()
