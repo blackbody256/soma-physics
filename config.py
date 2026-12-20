@@ -13,7 +13,10 @@ EMBED_MODEL = "embeddinggemma"
 OLLAMA_URL = os.environ.get("TUTOR_OLLAMA_URL", "http://127.0.0.1:11434")
 
 TOP_K = 4
-MIN_SCORE = 0.35
+# Below this the question is clearly unrelated and Soma refuses at once. Above it,
+# Gemma reads the closest passages and decides. It used to be 0.35, which threw
+# away the right passages for most everyday questions.
+MIN_SCORE = 0.15
 CHUNK_CHARS = 1200
 CHUNK_OVERLAP = 150
 USE_KEYWORD = True

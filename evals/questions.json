@@ -1,0 +1,45 @@
+{
+  "questions": [
+    {"id": 1, "kind": "explain", "page": 25, "q": "Why does a metal spoon in hot tea get hot?", "answer": true, "any": ["conduct"]},
+    {"id": 2, "kind": "explain", "page": 25, "q": "Why are cooking pots often black underneath?", "answer": true, "any": ["radiat", "absorb"]},
+    {"id": 3, "kind": "explain", "page": 26, "q": "Why do builders leave small gaps between the parts of a metal bridge?", "answer": true, "any": ["expan"]},
+    {"id": 4, "kind": "explain", "page": 27, "q": "What causes an eclipse of the sun?", "answer": true, "any": ["moon"]},
+    {"id": 5, "kind": "explain", "page": 28, "q": "What happens to a mango's energy as it falls from a tree?", "answer": true, "all": ["potential", "kinetic"]},
+    {"id": 6, "kind": "explain", "page": 30, "q": "Why is a door handle put far from the hinges?", "answer": true, "any": ["moment", "turning", "torque"]},
+    {"id": 7, "kind": "explain", "page": 31, "q": "Why does a tractor need wide tyres in a muddy garden?", "answer": true, "all": ["pressure", "area"]},
+    {"id": 8, "kind": "explain", "page": 33, "q": "Why do builders put steel bars inside concrete?", "answer": true, "any": ["tension", "tensile", "stretch", "pull"]},
+
+    {"id": 9, "kind": "calculate", "page": 31, "q": "A box weighs 600 N and rests on 0.3 m2. What pressure does it exert?", "answer": true, "number": 2000, "unit": "Pa"},
+    {"id": 10, "kind": "calculate", "page": 28, "q": "Amina lifts a 50 N bag of books through 2 m in 4 s. What power does she develop?", "answer": true, "number": 25, "unit": "W"},
+    {"id": 11, "kind": "calculate", "page": 28, "q": "A 2 kg stone sits on top of a wall 5 m high. How much potential energy does it have? Use g = 10 m/s2.", "answer": true, "number": 100, "unit": "J"},
+    {"id": 12, "kind": "calculate", "page": 31, "q": "What pressure does the water put on a swimmer 8 m below the surface? Water has a density of 1000 kg/m3 and g = 10 m/s2.", "answer": true, "number": 80000, "unit": "Pa"},
+    {"id": 13, "kind": "calculate", "page": 30, "q": "A girl weighing 300 N sits 2 m from the middle of a see-saw. How far from the middle must a boy weighing 400 N sit to balance her?", "answer": true, "number": 1.5, "unit": "m"},
+    {"id": 14, "kind": "calculate", "page": 33, "q": "A spring stretches 4 cm when a 10 N load hangs on it. How far will it stretch with a 25 N load?", "answer": true, "number": 10, "unit": "cm"},
+
+    {"id": 15, "kind": "number, no sum", "page": 25, "q": "What are the 3 ways heat can travel?", "answer": true, "all": ["conduction", "convection", "radiation"]},
+    {"id": 16, "kind": "number, no sum", "page": 26, "q": "Why does ice form at the top of a lake and not the bottom, when water is heaviest at 4 degrees?", "answer": true, "any": ["dens", "expand"]},
+
+    {"id": 17, "kind": "refuse", "q": "What is photosynthesis?", "answer": false},
+    {"id": 18, "kind": "refuse", "q": "Who won the World Cup in 2018?", "answer": false},
+    {"id": 19, "kind": "refuse", "q": "Solve x + 5 = 12.", "answer": false},
+    {"id": 20, "kind": "refuse", "q": "What is radioactivity?", "answer": false}
+  ],
+  "chats": [
+    {"id": "A", "about": "asking why, then changing a number", "page": 31, "turns": [
+      {"q": "A crate weighs 800 N and rests on 0.4 m2. What pressure does it exert?", "answer": true, "number": 2000, "unit": "Pa"},
+      {"q": "Why?", "answer": true, "any": ["area"]},
+      {"q": "What if it stood on 0.2 m2 instead?", "answer": true, "number": 4000, "unit": "Pa"}]},
+    {"id": "B", "about": "short follow-ups", "page": 25, "turns": [
+      {"q": "How does heat travel along a metal rod?", "answer": true, "any": ["conduct"]},
+      {"q": "Why not in wood?", "answer": true, "any": ["conduct", "insulat"]},
+      {"q": "Give me another example.", "answer": true, "any": ["conduct", "insulat"]}]},
+    {"id": "C", "about": "follow-ups that say \"which one\" and \"it\"", "page": 28, "turns": [
+      {"q": "What is the difference between kinetic energy and potential energy?", "answer": true, "all": ["kinetic", "potential"]},
+      {"q": "Which one does a moving boda boda have?", "answer": true, "any": ["kinetic"]},
+      {"q": "And when it is parked at the top of a hill?", "answer": true, "any": ["potential"]}]},
+    {"id": "D", "about": "a good chat that then leaves the syllabus", "page": 31, "turns": [
+      {"q": "Why do ships float?", "answer": true, "any": ["upthrust", "up-thrust", "buoyan", "displace", "dens"]},
+      {"q": "So why does a stone sink?", "answer": true, "any": ["dens", "weight", "upthrust", "up-thrust"]},
+      {"q": "Who is the president of Uganda?", "answer": false}]}
+  ]
+}

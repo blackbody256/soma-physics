@@ -4,6 +4,7 @@ import tempfile
 
 import ollama
 
+import tracing
 from config import CHAT_MODEL, KEEP_ALIVE, OLLAMA_URL, STRICT_OPTIONS
 from model_router import LOCAL, chat as route_chat
 from prompts import AUDIO_PROMPT, IMAGE_PROMPT
@@ -15,6 +16,7 @@ _whisper = None
 def question_from_image(image_bytes: bytes, provider=LOCAL) -> str:
     resp = route_chat(
         provider=provider,
+        step="read photo",
         model=CHAT_MODEL,
         keep_alive=KEEP_ALIVE,
         options=STRICT_OPTIONS,
@@ -52,7 +54,10 @@ def transcribe_with_whisper(wav: bytes) -> str:
 def question_from_audio(audio_bytes: bytes) -> str:
     wav = to_wav(audio_bytes)
     try:
-        resp = client.chat(
+        resp = tracing.traced_chat(
+            client.chat,
+            provider=LOCAL,
+            step="transcribe",
             model=CHAT_MODEL,
             keep_alive=KEEP_ALIVE,
             options={**STRICT_OPTIONS, "temperature": 0.0},

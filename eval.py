@@ -2,10 +2,12 @@ import json
 import time
 from pathlib import Path
 
+import tracing
 from tutor import tutor_answer
 
 
 if __name__ == "__main__":
+    tracing.start()
     questions = json.loads(Path("eval_questions.json").read_text(encoding="utf-8"))
     correct = cited = 0
     times = []

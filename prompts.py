@@ -19,13 +19,17 @@ def load_skill_body(path: Path = SKILL_PATH) -> str:
 TUTOR_RULES = load_skill_body()
 
 APP_FORMAT = """Reply with JSON that matches the schema:
-- "in_syllabus": false only when the context does not cover the question.
+- "in_syllabus": true when the SYLLABUS CONTEXT covers the question, even if the
+  learner uses everyday words, local words or spelling mistakes. False only when
+  it does not. The context holds the closest passages found, which may not fit.
 - "hint": one guiding question or first step. Never give the final answer in the hint.
 - "answer": the full explanation in 3 to 6 short sentences.
 - "worked_steps": for calculations, each step with formula, substitution and result
-  with units. An empty list otherwise.
-- "citation": the topic and sub-topic you used, e.g.
-  "Topic 5: Thermal Physics, Sub-topic 3: Transfer of Heat Energy".
+  with units. Whenever CALCULATOR RESULTS are given, fill this in and state the final
+  result with its unit in "answer" too. An empty list otherwise.
+- "citation": the topic heading you used, copied exactly from the SYLLABUS CONTEXT,
+  e.g. "Topic 4: HEAT TRANSFER". Never name a topic that is not in the context.
+  Leave it empty when the question is outside the syllabus.
 - "check_question": one short question that tests understanding."""
 
 SYSTEM_PROMPT = TUTOR_RULES + "\n\n" + APP_FORMAT
@@ -49,7 +53,7 @@ def _shot(user, answer):
 
 
 FEW_SHOT = _shot(
-    "SYLLABUS CONTEXT:\n[Topic 5: Thermal Physics, Sub-topic 3: Transfer of Heat Energy]\n"
+    "SYLLABUS CONTEXT:\n[Topic 4: HEAT TRANSFER]\n"
     "Learners explain conduction, convection and radiation with everyday examples.\n\n"
     "QUESTION: Why does the metal handle of a saucepan get hot on a charcoal stove?",
     {
@@ -60,11 +64,11 @@ FEW_SHOT = _shot(
                   "Metals also have free electrons that carry energy quickly. "
                   "That is why many saucepans have wooden or plastic handles, which are poor conductors.",
         "worked_steps": [],
-        "citation": "Topic 5: Thermal Physics, Sub-topic 3: Transfer of Heat Energy",
+        "citation": "Topic 4: HEAT TRANSFER",
         "check_question": "Why is a wooden spoon better than a metal spoon for stirring hot porridge?",
     },
 ) + _shot(
-    "SYLLABUS CONTEXT:\n[Topic 3: Forces and their Effects, Sub-topic 5: Pressure]\n"
+    "SYLLABUS CONTEXT:\n[Topic 3: PRESSURE IN SOLIDS AND FLUIDS]\n"
     "Learners define pressure, use pressure = force / area, and apply it to daily life.\n\n"
     "QUESTION: A full jerrycan weighs 200 N. Its base area is 0.05 m². "
     "What pressure does it exert on the ground?\n\n"
@@ -77,7 +81,7 @@ FEW_SHOT = _shot(
         "worked_steps": ["Formula: pressure = force ÷ area",
                          "Substitute: pressure = 200 N ÷ 0.05 m²",
                          "Result: pressure = 4000 Pa"],
-        "citation": "Topic 3: Forces and their Effects, Sub-topic 5: Pressure",
+        "citation": "Topic 3: PRESSURE IN SOLIDS AND FLUIDS",
         "check_question": "If the same jerrycan stood on a smaller base, would the pressure be bigger or smaller?",
     },
 )
@@ -85,10 +89,15 @@ FEW_SHOT = _shot(
 SOLVER_PROMPT = """You are a careful physics problem solver for Senior 1 and 2.
 Plan the solution step by step using the SYLLABUS CONTEXT.
 For EVERY arithmetic operation, call the calculate tool. Never do arithmetic in your head.
+Use only numbers given by the learner in this chat. If a number you need is missing,
+do not guess and do not calculate: say which value is missing.
+If the question is not about the physics in the SYLLABUS CONTEXT, do not calculate.
 When finished, write the worked solution: formula, substitution, result with SI units."""
 
 CHECK_PROMPT = """You are a strict physics marker. Check the worked steps for wrong formulas,
-missing or wrong units, and numbers that do not match the calculator results.
+missing or wrong units, numbers that do not match the calculator results, and numbers
+the learner never gave (in the QUESTION or EARLIER QUESTION) and that were not calculated
+from them.
 Set "ok" to true only if everything is correct. Otherwise describe the problem in one
 sentence and give the corrected final answer with units."""
 

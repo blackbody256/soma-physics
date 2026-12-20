@@ -302,8 +302,16 @@ const privacyNote = document.getElementById('privacy-note');
 const recordingStatus = document.getElementById('recording-status');
 let history = [];
 let conversation = loadConversation();
+let chatId = localStorage.getItem('soma-chat-id') || newChatId();
 let busy = false;
 
+// Groups one chat's questions together when tracing is on. Not crypto.randomUUID:
+// it is missing on the plain http:// address phones use over the hotspot.
+function newChatId() {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+  try { localStorage.setItem('soma-chat-id', id); } catch (_) { /* storage unavailable */ }
+  return id;
+}
 function selectedProvider() { return providerSelect.value; }
 function updateProviderNote() {
   const cloud = selectedProvider() === 'gemma_api';
@@ -433,6 +441,7 @@ function restoreConversation() {
 function clearConversation() {
   conversation = [];
   history = [];
+  chatId = newChatId();
   localStorage.removeItem('soma-conversation');
   log.replaceChildren();
   document.body.classList.remove('has-chat');
@@ -450,6 +459,7 @@ async function postJSON(url, body) {
 async function postFile(url, blob, name) {
   const fd = new FormData(); fd.append('file', blob, name);
   fd.append('provider', selectedProvider());
+  fd.append('conversation_id', chatId);
   const r = await fetch(url, { method: 'POST', body: fd });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
@@ -487,7 +497,7 @@ function remember(q, d) {
 document.getElementById('send').onclick = async () => {
   const q = qBox.value.trim(); if (!q) return;
   qBox.value = '';
-  remember(q, await run(q, () => postJSON('/api/ask', { question: q, history, provider: selectedProvider() })));
+  remember(q, await run(q, () => postJSON('/api/ask', { question: q, history, provider: selectedProvider(), conversation_id: chatId })));
 };
 qBox.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('send').click(); }
@@ -543,7 +553,7 @@ document.getElementById('activityBtn').onclick = () => {
   const topic = prompt('Which topic? For example: transfer of heat, pressure, sound');
   if (topic && topic.trim()) {
     const promptText = 'Activity: ' + topic.trim();
-    run(promptText, () => postJSON('/api/activity', { topic: topic.trim(), provider: selectedProvider() }), renderActivity)
+    run(promptText, () => postJSON('/api/activity', { topic: topic.trim(), provider: selectedProvider(), conversation_id: chatId }), renderActivity)
       .then(data => remember(promptText, data));
   }
 };
