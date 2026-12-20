@@ -35,7 +35,11 @@ from prompts import FEW_SHOT
 AGENT = "Soma Physics"
 PROVIDERS = {"local": "ollama", "gemma_api": "gcp.gemini"}
 
-_CONTEXT = re.compile(r"(SYLLABUS CONTEXT:\n)(.*)(\n\n(?:QUESTION|TOPIC): )", re.S)
+# The passages end where Soma's next label begins: the question, a follow-up's
+# earlier question, or an activity's topic. Keep every label here in step with tutor.py.
+_CONTEXT = re.compile(
+    r"(SYLLABUS CONTEXT:\n)(.*?)(\n\n(?:EARLIER QUESTION IN THIS CHAT: |QUESTION[ :(]|TOPIC: ))", re.S
+)
 _CONVERSATION_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
 _file_lock = threading.Lock()
 

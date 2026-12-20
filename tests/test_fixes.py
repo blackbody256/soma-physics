@@ -103,3 +103,20 @@ def test_fix2_gemma_is_told_the_question_is_a_follow_up(model, outbox):
 
     assert "EARLIER QUESTION IN THIS CHAT: A box weighs 600 N" in sent
     assert "a follow-up to the earlier question" in sent
+
+
+def test_a_follow_up_still_hides_the_syllabus(model, outbox):
+    """Fix 2 changed the wording around the question. The first privacy layer
+    must still replace the passages with a note of their length."""
+    from conftest import PASSAGES
+    from tutor import tutor_answer
+
+    model.replies = [reply(EXPLAINED)]
+    tutor_answer("Why?", HISTORY)
+    sent = inputs(outbox.spans(), "answer")[0]
+
+    assert "characters of syllabus text not recorded" in sent
+    assert "EARLIER QUESTION IN THIS CHAT: A box weighs 600 N" in sent  # the question stays readable
+    assert "[syllabus quote removed]" not in sent  # the backup layer had nothing left to do
+    for passage in PASSAGES:
+        assert passage[:20] not in sent
